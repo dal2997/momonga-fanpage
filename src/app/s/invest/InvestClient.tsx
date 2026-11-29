@@ -1,0 +1,64 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { supabase } from "@/lib/supabase/client";
+
+type State = "loading" | "signed-out" | "denied" | "failed" | "ready";
+export default function InvestClient() {
+  const [state, setState] = useState<State>("loading");
+  const [html, setHtml] = useState("");
+  const frame = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    let active = true, generation = 0, token = "", userId = "", displayed = false, outstanding = 0;
+    async function load(accessToken: string, id: string) {
+      if (id === userId && displayed) { token = accessToken; return; }
+      const run = ++generation; token = accessToken; userId = id; displayed = false;
+      setHtml(""); setState("loading");
+      if (!accessToken) { setState("signed-out"); return; }
+      try {
+        const response = await fetch("/api/private-invest/app", { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" });
+        if (!active || generation !== run) return;
+        if (response.status === 404) { setState("denied"); return; }
+        if (!response.ok) throw new Error("Unavailable");
+        const body: unknown = await response.json();
+        if (!active || generation !== run) return;
+        if (!body || typeof body !== "object" || !("html" in body) || typeof body.html !== "string") throw new Error("Invalid response");
+        displayed = true; setHtml(body.html); setState("ready");
+      } catch { if (active && generation === run) setState("failed"); }
+    }
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+      void load(session?.access_token ?? "", session?.user.id ?? "");
+    });
+    void supabase.auth.getSession().then(({ data }) => load(data.session?.access_token ?? "", data.session?.user.id ?? ""));
+    async function checkSession() {
+      if (!token || !displayed) return;
+      try {
+        const response = await fetch("/api/private-invest/session", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+        if (response.status === 404 && active) { generation++; token = ""; displayed = false; setHtml(""); setState("denied"); }
+      } catch { /* A transient offline state does not grant access to anyone else. */ }
+    }
+    async function marketMessage(event: MessageEvent) {
+      const request: unknown = event.data;
+      if (event.source !== frame.current?.contentWindow || !token || !request || typeof request !== "object" || !("type" in request) || request.type !== "invest-market-request" || !("id" in request) || typeof request.id !== "string" || !/^\d{1,8}$/.test(request.id) || outstanding >= 2) return;
+      const target = frame.current?.contentWindow; const id = request.id;
+      outstanding++;
+      try {
+        const response = await fetch("/api/private-invest/market", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+        if (!response.ok) throw new Error("Unavailable");
+        const body: unknown = await response.json();
+        if (active && target === frame.current?.contentWindow) target?.postMessage({ type: "invest-market-response", id, ok: true, body }, "*");
+      } catch { if (active && target === frame.current?.contentWindow) target?.postMessage({ type: "invest-market-response", id, ok: false }, "*"); }
+      finally { outstanding--; }
+    }
+    const interval = setInterval(() => { void checkSession(); }, 60000);
+    window.addEventListener("message", marketMessage);
+    window.addEventListener("focus", checkSession);
+    window.addEventListener("pageshow", checkSession);
+    return () => { active = false; generation++; token = ""; subscription.subscription.unsubscribe(); clearInterval(interval); window.removeEventListener("message", marketMessage); window.removeEventListener("focus", checkSession); window.removeEventListener("pageshow", checkSession); };
+  }, []);
+  if (state === "ready") return <iframe ref={frame} title="나의 투자 복기" srcDoc={html} sandbox="allow-scripts allow-downloads allow-forms allow-popups" referrerPolicy="no-referrer" style={{ position: "fixed", inset: 0, width: "100%", height: "100dvh", border: 0, zIndex: 100 }} />;
+  return <main className="min-h-dvh flex items-center justify-center p-6 text-center"><div>
+    <h1 className="text-lg font-semibold">{state === "denied" ? "페이지를 찾을 수 없습니다." : state === "failed" ? "잠시 후 다시 시도해주세요." : state === "signed-out" ? "로그인이 필요합니다." : "확인 중…"}</h1>
+    {state === "signed-out" && <a className="inline-block mt-5 underline" href="/login?next=%2Fs%2Finvest">모몽가 로그인</a>}
+    {state === "failed" && <button className="block mx-auto mt-5 underline" onClick={() => location.reload()}>다시 시도</button>}
+  </div></main>;
+}
