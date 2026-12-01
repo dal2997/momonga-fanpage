@@ -1,4 +1,5 @@
 import "server-only";
+import { fetchPrivateSnapshot, injectPrivateSnapshot } from "./privateInvestSnapshot.server";
 import { createClient } from "@supabase/supabase-js";
 
 const APP_ORIGIN = "https://my-investment-review-fold7.amplecardinal8.chatgpt.site";
@@ -45,6 +46,8 @@ export async function privateInvestDocument() {
   const values = await Promise.all(names.map(async name => (await fetchInvestAsset(name)).text()));
   const assets = new Map(names.map((name, index) => [name, values[index]]));
   let html = assets.get("/")!;
+  const snapshot = await fetchPrivateSnapshot();
+  if (snapshot) html = injectPrivateSnapshot(html, snapshot);
   // All financial data lives only in this authorized response, never in public/ or a client bundle.
   html = html.replace(/<link\b[^>]*rel=["'](?:manifest|icon)["'][^>]*>/gi, "");
   for (const name of ["phone.css", "market.css"]) {
