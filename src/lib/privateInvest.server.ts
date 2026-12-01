@@ -76,5 +76,21 @@ export async function privateInvestDocument() {
     window.addEventListener('message',event=>{if(event.source!==parent||event.data?.type!=='invest-market-response')return;const item=pending.get(event.data.id);if(!item)return;pending.delete(event.data.id);clearTimeout(item.timer);if(!event.data.ok)item.reject(new Error('Market connection unavailable'));else item.resolve(new Response(JSON.stringify(event.data.body),{headers:{'Content-Type':'application/json'}}));});
   })();`;
   html = html.replace("<head>", '<head><base href="' + PREFIX + '"><script>' + isolation + '</script>');
+  const healthPanel = String.raw`document.addEventListener('DOMContentLoaded',()=>{
+    if(typeof apiSyncPanel!=='function'||typeof EMBED==='undefined'||!EMBED.SYNC)return;
+    const originalPanel=apiSyncPanel;
+    apiSyncPanel=function(){
+      const meta=EMBED.SYNC,failed=meta.collectorStatus==='failed';
+      const age=(Date.now()-new Date(meta.syncedAt).getTime())/3600000;
+      const stale=age>30;
+      const message=failed?'최근 자동 수집에 실패했습니다. 이전 정상 데이터를 표시합니다.':stale?'자동 수집 확인이 늦어지고 있습니다. 마지막 정상 수집 시각을 확인해 주세요.':'서버에서 매일 오전 8시 자동 수집합니다.';
+      const section=document.createElement('section');section.className='panel';section.style.margin='14px 0';
+      const p=document.createElement('p');p.textContent=message;section.appendChild(p);
+      if(failed||stale)section.style.border='1px solid #ef8b35';
+      return section.outerHTML+originalPanel();
+    };
+    if(typeof renderData==='function')renderData();
+  },{once:true});`;
+  html = html.replace('</body>', '<script>' + healthPanel + '</script></body>');
   return html;
 }
