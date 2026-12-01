@@ -2,8 +2,8 @@ export const dynamic = "force-dynamic";
 export function GET() {
   return Response.json({
     id: "/s/invest",
-    name: "나의 투자 복기",
-    short_name: "투자복기",
+    name: "내 투자 · 모몽가",
+    short_name: "내 투자",
     lang: "ko",
     start_url: "/s/invest",
     scope: "/s/invest",
