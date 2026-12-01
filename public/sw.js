@@ -17,6 +17,7 @@ const STATIC_PATTERNS = [
 
 // 캐시 제외 패턴
 const SKIP_PATTERNS = [
+  /\/s\/invest(?:[/?]|$)/,
   /\/api\//,
   /\/__nextjs/,
   /chrome-extension:/,
