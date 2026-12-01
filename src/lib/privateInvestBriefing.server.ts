@@ -56,7 +56,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     const delta=def.unit==='%'?q.change:q.changePct;
     c.append(text('p',Number.isFinite(delta)?'전 거래일 대비 '+(delta>0?'+':'')+delta.toFixed(2)+(def.unit==='%'?'%p':'%'):'전 거래일 비교 없음'));
     const stamp=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(q.asOf));
-    c.append(text('small',(failed?'새 조회 실패 · 저장값 · ':Date.now()-q.asOf>18*3600000?'최근 거래 기준 · ':'제공 시각 · ')+stamp+' KST'));
+    c.append(text('small',(failed||q.failed||q.cached?'새 조회 실패 · 저장값 · ':Date.now()-q.asOf>18*3600000?'최근 거래 기준 · ':'제공 시각 · ')+stamp+' KST'));
    }else c.append(text('p',loading?'조회 중…':'조회 불가'));
    market.append(c);
   }

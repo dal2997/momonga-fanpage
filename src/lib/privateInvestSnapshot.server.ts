@@ -23,7 +23,8 @@ export function validatePrivateSnapshot(value: unknown): Snapshot {
   if (sync.source !== "toss-api-settled" || typeof sync.checkedDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(sync.checkedDate) || typeof sync.contentHash !== "string" || !/^[a-f0-9]{64}$/.test(sync.contentHash)) throw new Error("Invalid sync metadata");
   return { INS, TR, EVT, SYNC: sync };
 }
-export async function fetchPrivateSnapshot(): Promise<Snapshot | null> {
+export async function fetchPrivateCollector(path: "/v1/snapshot" | "/v1/market"): Promise<unknown> {
+  if (!["/v1/snapshot", "/v1/market"].includes(path)) throw new Error("Unsupported collector path");
   const token = process.env.PRIVATE_INVEST_COLLECTOR_TOKEN;
   const encodedCA = process.env.PRIVATE_INVEST_COLLECTOR_CA;
   if (!token && !encodedCA) return null;
@@ -37,7 +38,7 @@ export async function fetchPrivateSnapshot(): Promise<Snapshot | null> {
       done = true; clearTimeout(deadline);
       if (error) reject(new Error("Private snapshot unavailable")); else resolve(result!);
     };
-    const req = request({ hostname: HOST, port: 443, path: "/v1/snapshot", method: "GET", ca, rejectUnauthorized: true, minVersion: "TLSv1.2", agent: false, headers: { Authorization: "Bearer " + token, Accept: "application/json", "Cache-Control": "no-store" } }, response => {
+    const req = request({ hostname: HOST, port: 443, path, method: "GET", ca, rejectUnauthorized: true, minVersion: "TLSv1.2", agent: false, headers: { Authorization: "Bearer " + token, Accept: "application/json", "Cache-Control": "no-store" } }, response => {
       if (response.statusCode !== 200 || !response.headers["content-type"]?.startsWith("application/json")) { response.destroy(); finish(new Error()); return; }
       const chunks: Buffer[] = []; let bytes = 0;
       response.on("data", (chunk: Buffer) => { bytes += chunk.length; if (bytes > LIMIT) { response.destroy(); finish(new Error()); } else chunks.push(chunk); });
@@ -49,7 +50,22 @@ export async function fetchPrivateSnapshot(): Promise<Snapshot | null> {
     req.on("error", () => finish(new Error()));
     req.end();
   });
-  return validatePrivateSnapshot(JSON.parse(raw.toString("utf8")));
+  return JSON.parse(raw.toString("utf8"));
+}
+export async function fetchPrivateSnapshot(): Promise<Snapshot | null> {
+  const result = await fetchPrivateCollector("/v1/snapshot");
+  return result === null ? null : validatePrivateSnapshot(result);
+}
+export async function fetchPrivateMarket() {
+  const result = await fetchPrivateCollector("/v1/market");
+  if (!result || typeof result !== "object" || !("items" in result) || !Array.isArray(result.items)) throw new Error("Market unavailable");
+  const ids = new Set(["kospi", "kosdaq", "sp500", "nasdaq", "vix", "usdkrw", "us10y", "dxy"]);
+  if (result.items.length !== ids.size) throw new Error("Invalid market response");
+  for (const item of result.items) {
+    if (!item || typeof item !== "object" || !ids.delete(item.id) || typeof item.ok !== "boolean") throw new Error("Invalid market response");
+    if (item.ok && (!Number.isFinite(item.value) || item.value <= 0 || !Number.isFinite(item.asOf) || !Number.isFinite(item.fetchedAt) || !Array.isArray(item.points))) throw new Error("Invalid market response");
+  }
+  return result;
 }
 export function injectPrivateSnapshot(html: string, snapshot: Snapshot) {
   const pattern = /^const EMBED = .*?;?$/gm;
