@@ -1,4 +1,5 @@
 import "server-only";
+import { privateBriefingScript } from "./privateInvestBriefing.server";
 import { fetchPrivateSnapshot, injectPrivateSnapshot } from "./privateInvestSnapshot.server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -91,6 +92,6 @@ export async function privateInvestDocument() {
     };
     if(typeof renderData==='function')renderData();
   },{once:true});`;
-  html = html.replace('</body>', '<script>' + healthPanel + '</script></body>');
+  html = html.replace('</body>', '<script>' + healthPanel + '</script><script>' + privateBriefingScript.replace(/<\/script/gi, '<\\/script') + '</script></body>');
   return html;
 }
