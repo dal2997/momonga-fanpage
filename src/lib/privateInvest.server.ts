@@ -1,6 +1,6 @@
 import "server-only";
 import { privateBriefingScript } from "./privateInvestBriefing.server";
-import { fetchPrivateSnapshot, injectPrivateSnapshot } from "./privateInvestSnapshot.server";
+import { fetchPrivateSnapshot, fetchPrivateMarket, injectPrivateSnapshot } from "./privateInvestSnapshot.server";
 import { createClient } from "@supabase/supabase-js";
 
 const APP_ORIGIN = "https://my-investment-review-fold7.amplecardinal8.chatgpt.site";
@@ -47,7 +47,7 @@ export async function privateInvestDocument() {
   const values = await Promise.all(names.map(async name => (await fetchInvestAsset(name)).text()));
   const assets = new Map(names.map((name, index) => [name, values[index]]));
   let html = assets.get("/")!;
-  const snapshot = await fetchPrivateSnapshot();
+  const [snapshot, initialMarket] = await Promise.all([fetchPrivateSnapshot(), fetchPrivateMarket().catch(() => null)]);
   if (snapshot) html = injectPrivateSnapshot(html, snapshot);
   // All financial data lives only in this authorized response, never in public/ or a client bundle.
   html = html.replace(/<link\b[^>]*rel=["'](?:manifest|icon)["'][^>]*>/gi, "");
@@ -62,16 +62,21 @@ export async function privateInvestDocument() {
     const wrapped = name === "market-data.js" ? code : "document.addEventListener('DOMContentLoaded',()=>{" + code + "},{once:true});";
     html = html.replace(tag, () => "<script>" + wrapped + "</script>");
   }
-  const isolation = String.raw`(function(){
+  const initialMarketJSON = JSON.stringify(initialMarket).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+  const isolation = "(function(){const initialMarket=" + initialMarketJSON + ";" + String.raw`
     const memory=new Map();
     Object.defineProperty(window,'localStorage',{configurable:false,value:{getItem:k=>memory.get(String(k))??null,setItem:(k,v)=>{memory.set(String(k),String(v));},removeItem:k=>{memory.delete(String(k));},clear:()=>memory.clear(),key:i=>[...memory.keys()][i]??null,get length(){return memory.size;}}});
+    if(initialMarket?.items){const seed={};for(const q of initialMarket.items)if(q.ok)seed[q.id]=q;memory.set('tt_market_v1',JSON.stringify(seed));}
     const pending=new Map();let counter=0;
     const original=window.fetch.bind(window);
     window.fetch=(input,options)=>{
-      if(typeof input==='string'&&(input==='./api/market'||input==='api/market'))return new Promise((resolve,reject)=>{
+      if(typeof input==='string'&&(input==='./api/market'||input==='api/market')){
+       if(initialMarket?.items?.some(q=>q.ok)&&Date.now()-initialMarket.fetchedAt<120000)return Promise.resolve(new Response(JSON.stringify(initialMarket),{headers:{'Content-Type':'application/json'}}));
+       return new Promise((resolve,reject)=>{
         const id=String(++counter),timer=setTimeout(()=>{pending.delete(id);reject(new Error('Market connection unavailable'));},25000);
         pending.set(id,{resolve,reject,timer});parent.postMessage({type:'invest-market-request',id},'*');
       });
+      }
       return original(input,options);
     };
     window.addEventListener('message',event=>{if(event.source!==parent||event.data?.type!=='invest-market-response')return;const item=pending.get(event.data.id);if(!item)return;pending.delete(event.data.id);clearTimeout(item.timer);if(!event.data.ok)item.reject(new Error('Market connection unavailable'));else item.resolve(new Response(JSON.stringify(event.data.body),{headers:{'Content-Type':'application/json'}}));});

@@ -36,15 +36,23 @@ export default function InvestClient() {
         if (response.status === 404 && active) { generation++; token = ""; displayed = false; setHtml(""); setState("denied"); }
       } catch { /* A transient offline state does not grant access to anyone else. */ }
     }
+    let marketFlight: Promise<unknown> | null = null;
     async function marketMessage(event: MessageEvent) {
       const request: unknown = event.data;
-      if (event.source !== frame.current?.contentWindow || !token || !request || typeof request !== "object" || !("type" in request) || request.type !== "invest-market-request" || !("id" in request) || typeof request.id !== "string" || !/^\d{1,8}$/.test(request.id) || outstanding >= 2) return;
+      if (event.source !== frame.current?.contentWindow || !token || !request || typeof request !== "object" || !("type" in request) || request.type !== "invest-market-request" || !("id" in request) || typeof request.id !== "string" || !/^\d{1,8}$/.test(request.id)) return;
       const target = frame.current?.contentWindow; const id = request.id;
+      if (outstanding >= 8) { target?.postMessage({ type: "invest-market-response", id, ok: false }, "*"); return; }
       outstanding++;
       try {
-        const response = await fetch("/api/private-invest/market", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
-        if (!response.ok) throw new Error("Unavailable");
-        const body: unknown = await response.json();
+        if (!marketFlight) {
+          const requestToken = token;
+          marketFlight = (async () => {
+            const response = await fetch("/api/private-invest/market", { headers: { Authorization: "Bearer " + requestToken }, cache: "no-store", signal: AbortSignal.timeout(20000) });
+            if (!response.ok) throw new Error("Unavailable");
+            return response.json() as Promise<unknown>;
+          })().finally(() => { marketFlight = null; });
+        }
+        const body: unknown = await marketFlight;
         if (active && target === frame.current?.contentWindow) target?.postMessage({ type: "invest-market-response", id, ok: true, body }, "*");
       } catch { if (active && target === frame.current?.contentWindow) target?.postMessage({ type: "invest-market-response", id, ok: false }, "*"); }
       finally { outstanding--; }
