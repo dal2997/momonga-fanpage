@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { createReviewMessageHandler } from "@/lib/privateInvestReviewBridge";
 import { supabase } from "@/lib/supabase/client";
 
 type State = "loading" | "signed-out" | "denied" | "failed" | "ready";
@@ -62,11 +63,13 @@ export default function InvestClient() {
       } catch { if (active && target === frame.current?.contentWindow) target?.postMessage({ type: "invest-market-response", id, ok: false }, "*"); }
       finally { outstanding--; }
     }
+    const reviewMessage = createReviewMessageHandler({ frame: () => frame.current?.contentWindow, token: () => token, generation: () => generation, active: () => active });
+    window.addEventListener("message", reviewMessage);
     const interval = setInterval(() => { void checkSession(); }, 60000);
     window.addEventListener("message", marketMessage);
     window.addEventListener("focus", checkSession);
     window.addEventListener("pageshow", checkSession);
-    return () => { active = false; generation++; token = ""; subscription.subscription.unsubscribe(); clearInterval(interval); window.removeEventListener("message", marketMessage); window.removeEventListener("focus", checkSession); window.removeEventListener("pageshow", checkSession); };
+    return () => { active = false; generation++; token = ""; subscription.subscription.unsubscribe(); clearInterval(interval); window.removeEventListener("message", marketMessage); window.removeEventListener("message", reviewMessage); window.removeEventListener("focus", checkSession); window.removeEventListener("pageshow", checkSession); };
   }, []);
   if (state === "ready") return <><iframe ref={frame} title="나의 투자 복기" srcDoc={html} sandbox="allow-scripts allow-downloads allow-forms allow-popups" referrerPolicy="no-referrer" style={{ position: "fixed", inset: 0, width: "100%", height: "100dvh", border: 0, zIndex: 100 }} />{updateAvailable && <button onClick={() => location.reload()} style={{ position: "fixed", right: 16, bottom: "calc(20px + env(safe-area-inset-bottom))", zIndex: 200, border: 0, borderRadius: 14, padding: "14px 18px", background: "#191f28", color: "white", boxShadow: "0 4px 18px #0003" }}>최신 내용으로 새로고침</button>}</>;
   return <main className="min-h-dvh flex items-center justify-center p-6 text-center"><div>

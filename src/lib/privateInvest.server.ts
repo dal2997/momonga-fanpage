@@ -1,4 +1,5 @@
 import "server-only";
+import { privateMonthlyReviewScript } from "./privateInvestMonthly.server";
 import { privateMetricHelpScript } from "./privateInvestMetricHelp.server";
 import { privateHabitsScript } from "./privateInvestHabits.server";
 import { privateBriefingScript } from "./privateInvestBriefing.server";
@@ -99,6 +100,6 @@ export async function privateInvestDocument() {
     };
     if(typeof renderData==='function')renderData();
   },{once:true});`;
-  html = html.replace('</body>', '<script>' + healthPanel + '</script><script>' + privateBriefingScript.replace(/<\/script/gi, '<\\/script') + '</script><script>' + privateHabitsScript.replace(/<\/script/gi, '<\\/script') + '</script><script>' + privateMetricHelpScript.replace(/<\/script/gi, '<\\/script') + '</script></body>');
+  html = html.replace('</body>', '<script>' + healthPanel + '</script><script>' + privateBriefingScript.replace(/<\/script/gi, '<\\/script') + '</script><script>' + privateHabitsScript.replace(/<\/script/gi, '<\\/script') + '</script><script>' + privateMonthlyReviewScript.replace(/<\/script/gi, '<\\/script') + '</script><script>' + privateMetricHelpScript.replace(/<\/script/gi, '<\\/script') + '</script></body>');
   return html;
 }

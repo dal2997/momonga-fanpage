@@ -1,0 +1,27 @@
+import { validReviewMonth, validateReviewInput } from "./privateInvestReview";
+type Context = { frame: () => Window | null | undefined; token: () => string; generation: () => number; active: () => boolean };
+export function createReviewMessageHandler(context: Context) {
+  let outstanding = 0;
+  return async function reviewMessage(event: MessageEvent) {
+    const source = context.frame();
+    const d: unknown = event.data;
+    if (!source || event.source !== source || !context.token() || !d || typeof d !== "object" || !("type" in d) || d.type !== "invest-review-request" || !("id" in d) || typeof d.id !== "string" || !/^\d{1,8}$/.test(d.id)) return;
+    const target = context.frame(), id = d.id, run = context.generation();
+    const reply = (body: unknown, ok: boolean) => { if (context.active() && run === context.generation() && target === context.frame()) target?.postMessage({ type: "invest-review-response", id, ok, body }, "*"); };
+    if (outstanding >= 2) { reply({ error: "잠시 후 다시 시도해주세요." }, false); return; }
+    let path: string, options: RequestInit;
+    try {
+      if (!("method" in d) || !("month" in d) || !validReviewMonth(d.month)) throw new Error();
+      path = "/api/private-invest/reviews?month=" + d.month;
+      options = { method: "GET", headers: { Authorization: "Bearer " + context.token() }, cache: "no-store", signal: AbortSignal.timeout(20000) };
+      if (d.method === "PUT" && "body" in d) {
+        const body = validateReviewInput(d.body); if (body.month !== d.month) throw new Error();
+        options = { ...options, method: "PUT", headers: { ...options.headers, "Content-Type": "application/json" }, body: JSON.stringify(body) };
+      } else if (d.method !== "GET") throw new Error();
+    } catch { reply({ error: "내용을 확인해주세요." }, false); return; }
+    outstanding++;
+    try { const response = await fetch(path, options); const body: unknown = await response.json(); reply(body, response.ok); }
+    catch { reply({ error: "연결을 확인해주세요. 저장 여부가 불확실하면 내용을 복사한 뒤 다시 열어주세요." }, false); }
+    finally { outstanding--; }
+  };
+}
