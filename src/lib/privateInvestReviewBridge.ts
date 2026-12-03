@@ -1,3 +1,4 @@
+import { validateJournalInput } from "./privateInvestJournal";
 import { validReviewMonth, validateReviewInput } from "./privateInvestReview";
 type Context = { frame: () => Window | null | undefined; token: () => string; generation: () => number; active: () => boolean };
 export function createReviewMessageHandler(context: Context) {
@@ -12,10 +13,14 @@ export function createReviewMessageHandler(context: Context) {
     let path: string, options: RequestInit;
     try {
       if (!("method" in d) || !("month" in d) || !validReviewMonth(d.month)) throw new Error();
-      path = "/api/private-invest/reviews?month=" + d.month;
+      const resource = "resource" in d ? d.resource : "reviews";
+      if (typeof resource !== "string" || !["reviews", "journal", "nasdaq"].includes(resource)) throw new Error();
+      path = "/api/private-invest/" + resource + "?month=" + d.month;
       options = { method: "GET", headers: { Authorization: "Bearer " + context.token() }, cache: "no-store", signal: AbortSignal.timeout(20000) };
       if (d.method === "PUT" && "body" in d) {
-        const body = validateReviewInput(d.body); if (body.month !== d.month) throw new Error();
+        if(resource === "nasdaq")throw new Error();
+        const body = resource === "journal" ? validateJournalInput(d.body) : validateReviewInput(d.body);
+        if(("date" in body ? body.date.slice(0,7) : body.month) !== d.month) throw new Error();
         options = { ...options, method: "PUT", headers: { ...options.headers, "Content-Type": "application/json" }, body: JSON.stringify(body) };
       } else if (d.method !== "GET") throw new Error();
     } catch { reply({ error: "내용을 확인해주세요." }, false); return; }
