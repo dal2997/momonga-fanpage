@@ -1,4 +1,5 @@
 import "server-only";
+import { privateHabitsScript } from "./privateInvestHabits.server";
 import { privateBriefingScript } from "./privateInvestBriefing.server";
 import { fetchPrivateSnapshot, fetchPrivateMarket, injectPrivateSnapshot } from "./privateInvestSnapshot.server";
 import { createClient } from "@supabase/supabase-js";
@@ -97,6 +98,6 @@ export async function privateInvestDocument() {
     };
     if(typeof renderData==='function')renderData();
   },{once:true});`;
-  html = html.replace('</body>', '<script>' + healthPanel + '</script><script>' + privateBriefingScript.replace(/<\/script/gi, '<\\/script') + '</script></body>');
+  html = html.replace('</body>', '<script>' + healthPanel + '</script><script>' + privateBriefingScript.replace(/<\/script/gi, '<\\/script') + '</script><script>' + privateHabitsScript.replace(/<\/script/gi, '<\\/script') + '</script></body>');
   return html;
 }

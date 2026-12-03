@@ -6,13 +6,15 @@ type State = "loading" | "signed-out" | "denied" | "failed" | "ready";
 export default function InvestClient() {
   const [state, setState] = useState<State>("loading");
   const [html, setHtml] = useState("");
+  const [updateAvailable, setUpdateAvailable] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     let active = true, generation = 0, token = "", userId = "", displayed = false, outstanding = 0;
+    let loadedRelease = "";
     async function load(accessToken: string, id: string) {
       if (id === userId && displayed) { token = accessToken; return; }
       const run = ++generation; token = accessToken; userId = id; displayed = false;
-      setHtml(""); setState("loading");
+      setHtml(""); setUpdateAvailable(false); setState("loading");
       if (!accessToken) { setState("signed-out"); return; }
       try {
         const response = await fetch("/api/private-invest/app", { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" });
@@ -22,6 +24,7 @@ export default function InvestClient() {
         const body: unknown = await response.json();
         if (!active || generation !== run) return;
         if (!body || typeof body !== "object" || !("html" in body) || typeof body.html !== "string") throw new Error("Invalid response");
+        loadedRelease = "release" in body && typeof body.release === "string" ? body.release : "";
         displayed = true; setHtml(body.html); setState("ready");
       } catch { if (active && generation === run) setState("failed"); }
     }
@@ -34,6 +37,8 @@ export default function InvestClient() {
       try {
         const response = await fetch("/api/private-invest/session", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
         if (response.status === 404 && active) { generation++; token = ""; displayed = false; setHtml(""); setState("denied"); }
+        const currentRelease = response.headers.get("X-Invest-App-Release");
+        if (response.ok && active && loadedRelease && currentRelease && currentRelease !== loadedRelease) setUpdateAvailable(true);
       } catch { /* A transient offline state does not grant access to anyone else. */ }
     }
     let marketFlight: Promise<unknown> | null = null;
@@ -63,7 +68,7 @@ export default function InvestClient() {
     window.addEventListener("pageshow", checkSession);
     return () => { active = false; generation++; token = ""; subscription.subscription.unsubscribe(); clearInterval(interval); window.removeEventListener("message", marketMessage); window.removeEventListener("focus", checkSession); window.removeEventListener("pageshow", checkSession); };
   }, []);
-  if (state === "ready") return <iframe ref={frame} title="나의 투자 복기" srcDoc={html} sandbox="allow-scripts allow-downloads allow-forms allow-popups" referrerPolicy="no-referrer" style={{ position: "fixed", inset: 0, width: "100%", height: "100dvh", border: 0, zIndex: 100 }} />;
+  if (state === "ready") return <><iframe ref={frame} title="나의 투자 복기" srcDoc={html} sandbox="allow-scripts allow-downloads allow-forms allow-popups" referrerPolicy="no-referrer" style={{ position: "fixed", inset: 0, width: "100%", height: "100dvh", border: 0, zIndex: 100 }} />{updateAvailable && <button onClick={() => location.reload()} style={{ position: "fixed", right: 16, bottom: "calc(20px + env(safe-area-inset-bottom))", zIndex: 200, border: 0, borderRadius: 14, padding: "14px 18px", background: "#191f28", color: "white", boxShadow: "0 4px 18px #0003" }}>최신 내용으로 새로고침</button>}</>;
   return <main className="min-h-dvh flex items-center justify-center p-6 text-center"><div>
     <h1 className="text-lg font-semibold">{state === "denied" ? "페이지를 찾을 수 없습니다." : state === "failed" ? "잠시 후 다시 시도해주세요." : state === "signed-out" ? "로그인이 필요합니다." : "확인 중…"}</h1>
     {state === "signed-out" && <a className="inline-block mt-5 underline" href="/login?next=%2Fs%2Finvest">모몽가 로그인</a>}
