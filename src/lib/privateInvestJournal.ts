@@ -64,3 +64,13 @@ export function journalTemplateBody(currentBody:string,kind:string):string|null{
   default:return null;
  }
 }
+
+export function dailyJournalStocks(date:string,stocks:{code:string;name:string;trades:{d:number;s:number}[]}[],trips:{code:string;sd:number;pnlK:number}[],today:string){
+ if(!/^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date)||date>today)return [];
+ const target=Number(date.replaceAll("-","")),matched=new Map<string,{count:number;pnl:number}>();
+ for(const trip of trips)if(trip.sd===target){const row=matched.get(trip.code)??{count:0,pnl:0};row.count++;row.pnl+=trip.pnlK;matched.set(trip.code,row);}
+ return stocks.filter(s=>typeof s.code==="string"&&s.code.length>0).map(stock=>{
+  const trades=stock.trades.filter(t=>t.d===target),matches=matched.get(stock.code);
+  return {code:stock.code,name:stock.name,buyCount:trades.filter(t=>t.s===0).length,sellCount:trades.filter(t=>t.s===1).length,matchCount:matches?.count??0,pnl:matches?matches.pnl:null};
+ }).filter(row=>row.buyCount+row.sellCount>0||row.matchCount>0).sort((a,b)=>(b.buyCount+b.sellCount)-(a.buyCount+a.sellCount)||a.name.localeCompare(b.name));
+}
