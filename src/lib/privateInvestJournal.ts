@@ -44,3 +44,12 @@ export function buildMonthlyReviewComparison(month:string,stocks:Parameters<type
   return {month:key,activeDays:days.length,tradeCount:sum("count"),pnl:sum("pnl"),fee:sum("fee"),dividend:sum("dividend"),net:days.length?days.reduce((n,d)=>n+d.net,0):null,partial:key===today.slice(0,7),future:key>today.slice(0,7),firstInputDate:first&&first.slice(0,6)===key.replace("-","")?first.slice(0,4)+"-"+first.slice(4,6)+"-"+first.slice(6):null};
  });
 }
+
+export function buildJournalCalendar(month:string,days:{date:string;active:boolean;net:number}[],savedDates:string[],today:string){
+ if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))throw new Error("Invalid calendar month");
+ const [year,number]=month.split("-").map(Number),offset=new Date(Date.UTC(year,number-1,1)).getUTCDay(),length=new Date(Date.UTC(year,number,0)).getUTCDate();
+ const lookup=new Map(days.map(d=>[d.date,d])),saved=new Set(savedDates);
+ const cells:Array<null|{date:string;day:number;net:number|null;recorded:boolean;future:boolean}>=Array(offset).fill(null);
+ for(let i=1;i<=length;i++){const date=month+"-"+String(i).padStart(2,"0"),row=lookup.get(date),future=date>today;cells.push({date,day:i,net:row?.active&&!future?row.net:null,recorded:saved.has(date),future});}
+ while(cells.length%7)cells.push(null);return cells;
+}
