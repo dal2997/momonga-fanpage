@@ -74,3 +74,14 @@ export function dailyJournalStocks(date:string,stocks:{code:string;name:string;t
   return {code:stock.code,name:stock.name,buyCount:trades.filter(t=>t.s===0).length,sellCount:trades.filter(t=>t.s===1).length,matchCount:matches?.count??0,pnl:matches?matches.pnl:null};
  }).filter(row=>row.buyCount+row.sellCount>0||row.matchCount>0).sort((a,b)=>(b.buyCount+b.sellCount)-(a.buyCount+a.sellCount)||a.name.localeCompare(b.name));
 }
+
+export function buildLossDayAnalysis(month:string,stocks:(Parameters<typeof buildDailyReviewSeries>[1][number]&Parameters<typeof dailyJournalStocks>[1][number])[],trips:Parameters<typeof dailyJournalStocks>[2],today:string){
+ if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))throw new Error("Invalid loss month");
+ const counts=new Map<number,number>();for(const stock of stocks)for(const trade of stock.trades){if(String(trade.d)<=today.replaceAll("-",""))counts.set(trade.d,(counts.get(trade.d)??0)+1);}
+ const days=buildDailyReviewSeries(month,stocks,trips).filter(d=>d.active&&d.date<=today&&d.net<0).sort((a,b)=>a.net-b.net||a.date.localeCompare(b.date));
+ return days.slice(0,3).map(day=>{
+  const target=Number(day.date.replaceAll("-","")),baseline=[...counts.entries()].filter(([date])=>date<target).sort(([a],[b])=>b-a).slice(0,20),average=baseline.length?baseline.reduce((n,[,count])=>n+count,0)/baseline.length:null;
+  const losses=dailyJournalStocks(day.date,stocks,trips,today).filter(r=>r.pnl!==null&&r.pnl<0).sort((a,b)=>a.pnl!-b.pnl!),lossTotal=losses.reduce((n,r)=>n-r.pnl!,0);
+  return {...day,baselineDays:baseline.length,baselineAverage:average,frequencyRatio:average===null?null:day.count/average,lossTotal,lossStocks:losses.slice(0,3).map(row=>({...row,share:lossTotal?Math.abs(row.pnl!)/lossTotal*100:null}))};
+ });
+}
