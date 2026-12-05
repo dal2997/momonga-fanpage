@@ -23,8 +23,8 @@ export function validatePrivateSnapshot(value: unknown): Snapshot {
   if (sync.source !== "toss-api-settled" || typeof sync.checkedDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(sync.checkedDate) || typeof sync.contentHash !== "string" || !/^[a-f0-9]{64}$/.test(sync.contentHash)) throw new Error("Invalid sync metadata");
   return { INS, TR, EVT, SYNC: sync };
 }
-export async function fetchPrivateCollector(path: "/v1/snapshot" | "/v1/market"): Promise<unknown> {
-  if (!["/v1/snapshot", "/v1/market"].includes(path)) throw new Error("Unsupported collector path");
+export async function fetchPrivateCollector(path: "/v1/snapshot" | "/v1/market" | "/v1/holdings"): Promise<unknown> {
+  if (!["/v1/snapshot", "/v1/market", "/v1/holdings"].includes(path)) throw new Error("Unsupported collector path");
   const token = process.env.PRIVATE_INVEST_COLLECTOR_TOKEN;
   const encodedCA = process.env.PRIVATE_INVEST_COLLECTOR_CA;
   if (!token && !encodedCA) return null;
