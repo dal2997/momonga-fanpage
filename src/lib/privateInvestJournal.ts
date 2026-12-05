@@ -32,3 +32,15 @@ export function searchJournalEntries<T extends Pick<JournalInput,"date"|"title"|
   return terms.every(term=>text.includes(term));
  }).sort((a,b)=>oldestFirst?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
 }
+
+export function buildMonthlyReviewComparison(month:string,stocks:Parameters<typeof buildDailyReviewSeries>[1],trips:Parameters<typeof buildDailyReviewSeries>[2],today:string){
+ if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)||!/^20\d{2}-\d{2}-\d{2}$/.test(today))throw new Error("Invalid comparison date");
+ const [year,number]=month.split("-").map(Number);
+ const dates=[...stocks.flatMap(s=>[...s.trades.map(t=>t.d),...s.events.filter(e=>e.t===0).map(e=>e.d)]),...trips.map(t=>t.sd)].filter(d=>Number.isInteger(d)&&String(d).length===8);
+ const first=dates.length?String(dates.reduce((a,b)=>Math.min(a,b))):null;
+ return Array.from({length:6},(_,index)=>{
+  const date=new Date(Date.UTC(year,number-1-index,1)),key=date.toISOString().slice(0,7);
+  const days=buildDailyReviewSeries(key,stocks,trips).filter(d=>d.active&&d.date<=today),sum=(field:"pnl"|"fee"|"dividend"|"count")=>days.reduce((n,d)=>n+d[field],0);
+  return {month:key,activeDays:days.length,tradeCount:sum("count"),pnl:sum("pnl"),fee:sum("fee"),dividend:sum("dividend"),net:days.length?days.reduce((n,d)=>n+d.net,0):null,partial:key===today.slice(0,7),future:key>today.slice(0,7),firstInputDate:first&&first.slice(0,6)===key.replace("-","")?first.slice(0,4)+"-"+first.slice(4,6)+"-"+first.slice(6):null};
+ });
+}
