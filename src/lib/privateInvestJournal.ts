@@ -21,3 +21,14 @@ export function buildDailyReviewSeries(month:string,stocks:{trades:{d:number;fe?
  for(const stock of stocks){for(const t of stock.trades){const r=take(t.d);if(r){r.count++;r.fee+=(t.fe??0)+(t.tx??0);r.active=true;}}for(const e of stock.events)if(e.t===0){const r=take(e.d);if(r){r.dividend+=e.a;r.active=true;}}}
  for(const t of trips){const r=take(t.sd);if(r){r.pnl+=t.pnlK;r.matched++;r.active=true;}}for(const r of rows)r.net=r.pnl+r.dividend-r.fee;return rows;
 }
+
+/** Search only supplied, saved entries. No network or persistence. */
+export function searchJournalEntries<T extends Pick<JournalInput,"date"|"title"|"body"|"next_action">>(entries:T[],query:string,actionOnly=false,oldestFirst=false):T[]{
+ const norm=(text:string)=>text.normalize("NFKC").toLocaleLowerCase("ko-KR").replace(/\s+/g," ").trim();
+ const terms=norm(query).split(" ").filter(Boolean);
+ return entries.filter(row=>{
+  if(actionOnly&&!row.next_action.trim())return false;
+  const text=norm([row.date,row.title,row.body,row.next_action].join(" "));
+  return terms.every(term=>text.includes(term));
+ }).sort((a,b)=>oldestFirst?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
+}
