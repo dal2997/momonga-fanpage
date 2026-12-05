@@ -14,11 +14,11 @@ export function createReviewMessageHandler(context: Context) {
     try {
       if (!("method" in d) || !("month" in d) || !validReviewMonth(d.month)) throw new Error();
       const resource = "resource" in d ? d.resource : "reviews";
-      if (typeof resource !== "string" || !["reviews", "journal", "nasdaq", "holdings"].includes(resource)) throw new Error();
-      path = "/api/private-invest/" + resource + "?month=" + d.month;
+      if (typeof resource !== "string" || !["reviews", "journal", "nasdaq", "holdings", "backup"].includes(resource)) throw new Error();
+      path = "/api/private-invest/" + resource + (resource === "backup" ? "" : "?month=" + d.month);
       options = { method: "GET", headers: { Authorization: "Bearer " + context.token() }, cache: "no-store", signal: AbortSignal.timeout(20000) };
       if (d.method === "PUT" && "body" in d) {
-        if(resource === "nasdaq" || resource === "holdings")throw new Error();
+        if(resource === "nasdaq" || resource === "holdings" || resource === "backup")throw new Error();
         const body = resource === "journal" ? validateJournalInput(d.body) : validateReviewInput(d.body);
         if(("date" in body ? body.date.slice(0,7) : body.month) !== d.month) throw new Error();
         options = { ...options, method: "PUT", headers: { ...options.headers, "Content-Type": "application/json" }, body: JSON.stringify(body) };

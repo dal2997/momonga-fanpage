@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  if(typeof renderMonthly!=='function'||typeof getA!=='function')return;
  const drafts=new Map(),pending=new Map();let counter=0,paintRun=0;
  const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);return e;};
+ window.addEventListener('invest-backup-check',e=>{if([...drafts.values()].some(d=>d.dirty||d.saving))e.preventDefault();});
  const empty=()=>({reason:'',well:'',improve:'',nextRule:'',followup:'',adherence:'unset'});
  const currentMonth=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit'}).format(new Date());
  function request(method,month,body){return new Promise((resolve,reject)=>{const id=String(++counter),timer=setTimeout(()=>{pending.delete(id);reject(new Error('연결 시간이 초과됐습니다. 작성 내용은 이 화면에 남아 있습니다.'));},25000);pending.set(id,{resolve,reject,timer});parent.postMessage({type:'invest-review-request',id,method,month,body},'*');});}
