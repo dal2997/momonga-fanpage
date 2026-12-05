@@ -8,7 +8,7 @@ export function createReviewMessageHandler(context: Context) {
     const d: unknown = event.data;
     if (!source || event.source !== source || !context.token() || !d || typeof d !== "object" || !("type" in d) || d.type !== "invest-review-request" || !("id" in d) || typeof d.id !== "string" || !/^\d{1,8}$/.test(d.id)) return;
     const target = context.frame(), id = d.id, run = context.generation();
-    const reply = (body: unknown, ok: boolean) => { if (context.active() && run === context.generation() && target === context.frame()) target?.postMessage({ type: "invest-review-response", id, ok, body }, "*"); };
+    const reply = (body: unknown, ok: boolean) => { if (context.active() && run === context.generation() && target === context.frame()) target?.postMessage({ type: "invest-review-response", bridgeVersion: 1, id, ok, body }, "*"); };
     if (outstanding >= 2) { reply({ error: "잠시 후 다시 시도해주세요." }, false); return; }
     let path: string, options: RequestInit;
     try {
