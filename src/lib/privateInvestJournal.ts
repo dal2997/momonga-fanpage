@@ -53,3 +53,14 @@ export function buildJournalCalendar(month:string,days:{date:string;active:boole
  for(let i=1;i<=length;i++){const date=month+"-"+String(i).padStart(2,"0"),row=lookup.get(date),future=date>today;cells.push({date,day:i,net:row?.active&&!future?row.net:null,recorded:saved.has(date),future});}
  while(cells.length%7)cells.push(null);return cells;
 }
+
+/** A template can only fill an empty body after an explicit user click. */
+export function journalTemplateBody(currentBody:string,kind:string):string|null{
+ if(currentBody.trim())return null;
+ switch(kind){
+  case "basic":return "관찰한 상황\n\n내 판단과 이유\n\n잘한 점과 바꿀 점\n\n";
+  case "loss":return "당시 세운 계획\n\n계획과 달라진 행동\n\n다르게 할 수 있었던 선택\n\n";
+  case "wait":return "기다린 이유\n\n관찰한 조건\n\n다음에 확인할 것\n\n";
+  default:return null;
+ }
+}
