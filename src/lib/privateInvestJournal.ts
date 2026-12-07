@@ -33,14 +33,14 @@ export function searchJournalEntries<T extends Pick<JournalInput,"date"|"title"|
  }).sort((a,b)=>oldestFirst?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
 }
 
-export function buildMonthlyReviewComparison(month:string,stocks:Parameters<typeof buildDailyReviewSeries>[1],trips:Parameters<typeof buildDailyReviewSeries>[2],today:string){
+export function buildMonthlyReviewComparison(month:string,stocks:Parameters<typeof buildDailyReviewSeries>[1],trips:Parameters<typeof buildDailyReviewSeries>[2],today:string,buildDays=buildDailyReviewSeries){
  if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)||!/^20\d{2}-\d{2}-\d{2}$/.test(today))throw new Error("Invalid comparison date");
  const [year,number]=month.split("-").map(Number);
  const dates=[...stocks.flatMap(s=>[...s.trades.map(t=>t.d),...s.events.filter(e=>e.t===0).map(e=>e.d)]),...trips.map(t=>t.sd)].filter(d=>Number.isInteger(d)&&String(d).length===8);
  const first=dates.length?String(dates.reduce((a,b)=>Math.min(a,b))):null;
  return Array.from({length:6},(_,index)=>{
   const date=new Date(Date.UTC(year,number-1-index,1)),key=date.toISOString().slice(0,7);
-  const days=buildDailyReviewSeries(key,stocks,trips).filter(d=>d.active&&d.date<=today),sum=(field:"pnl"|"fee"|"dividend"|"count")=>days.reduce((n,d)=>n+d[field],0);
+  const days=buildDays(key,stocks,trips).filter(d=>d.active&&d.date<=today),sum=(field:"pnl"|"fee"|"dividend"|"count")=>days.reduce((n,d)=>n+d[field],0);
   return {month:key,activeDays:days.length,tradeCount:sum("count"),pnl:sum("pnl"),fee:sum("fee"),dividend:sum("dividend"),net:days.length?days.reduce((n,d)=>n+d.net,0):null,partial:key===today.slice(0,7),future:key>today.slice(0,7),firstInputDate:first&&first.slice(0,6)===key.replace("-","")?first.slice(0,4)+"-"+first.slice(4,6)+"-"+first.slice(6):null};
  });
 }
@@ -75,13 +75,13 @@ export function dailyJournalStocks(date:string,stocks:{code:string;name:string;t
  }).filter(row=>row.buyCount+row.sellCount>0||row.matchCount>0).sort((a,b)=>(b.buyCount+b.sellCount)-(a.buyCount+a.sellCount)||a.name.localeCompare(b.name));
 }
 
-export function buildLossDayAnalysis(month:string,stocks:(Parameters<typeof buildDailyReviewSeries>[1][number]&Parameters<typeof dailyJournalStocks>[1][number])[],trips:Parameters<typeof dailyJournalStocks>[2],today:string){
+export function buildLossDayAnalysis(month:string,stocks:(Parameters<typeof buildDailyReviewSeries>[1][number]&Parameters<typeof dailyJournalStocks>[1][number])[],trips:Parameters<typeof dailyJournalStocks>[2],today:string,buildDays=buildDailyReviewSeries,buildStocks=dailyJournalStocks){
  if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))throw new Error("Invalid loss month");
  const counts=new Map<number,number>();for(const stock of stocks)for(const trade of stock.trades){if(String(trade.d)<=today.replaceAll("-",""))counts.set(trade.d,(counts.get(trade.d)??0)+1);}
- const days=buildDailyReviewSeries(month,stocks,trips).filter(d=>d.active&&d.date<=today&&d.net<0).sort((a,b)=>a.net-b.net||a.date.localeCompare(b.date));
+ const days=buildDays(month,stocks,trips).filter(d=>d.active&&d.date<=today&&d.net<0).sort((a,b)=>a.net-b.net||a.date.localeCompare(b.date));
  return days.slice(0,3).map(day=>{
   const target=Number(day.date.replaceAll("-","")),baseline=[...counts.entries()].filter(([date])=>date<target).sort(([a],[b])=>b-a).slice(0,20),average=baseline.length?baseline.reduce((n,[,count])=>n+count,0)/baseline.length:null;
-  const losses=dailyJournalStocks(day.date,stocks,trips,today).filter(r=>r.pnl!==null&&r.pnl<0).sort((a,b)=>a.pnl!-b.pnl!),lossTotal=losses.reduce((n,r)=>n-r.pnl!,0);
+  const losses=buildStocks(day.date,stocks,trips,today).filter(r=>r.pnl!==null&&r.pnl<0).sort((a,b)=>a.pnl!-b.pnl!),lossTotal=losses.reduce((n,r)=>n-r.pnl!,0);
   return {...day,baselineDays:baseline.length,baselineAverage:average,frequencyRatio:average===null?null:day.count/average,lossTotal,lossStocks:losses.slice(0,3).map(row=>({...row,share:lossTotal?Math.abs(row.pnl!)/lossTotal*100:null}))};
  });
 }
