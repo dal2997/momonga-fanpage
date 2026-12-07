@@ -20,6 +20,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  }
  function nav(host){const nav=node('nav',undefined,'journal-subnav');nav.setAttribute('aria-label','복기 종류');for(const [key,label] of [['daily','일별 복기'],['summary','월간 요약'],['comparison','월별 비교'],['loss','손실일 분석'],['monthly','월말 복기']]){const b=node('button',label);b.type='button';b.setAttribute('aria-pressed',String(view===key));b.onclick=()=>{view=key;renderMonthly();};nav.append(b);}host.prepend(backupPanel());host.prepend(nav);}
  function choose(date){view='daily';selected=date;editorOpen=true;if(month!==date.slice(0,7)){month=date.slice(0,7);}renderMonthly();document.getElementById('journalEditor')?.scrollIntoView({block:'nearest',behavior:'smooth'});}
+ window.addEventListener('invest-open-journal',e=>{const date=e.detail?.date;if(typeof date!=='string'||!/^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(date))return;const stamp=Date.parse(date);if(!Number.isFinite(stamp)||new Date(stamp).toISOString().slice(0,10)!==date)return;view='daily';selected=date;month=date.slice(0,7);editorOpen=true;if(typeof switchTab==='function')switchTab('monthly');else renderMonthly();document.getElementById('journalEditor')?.scrollIntoView({block:'nearest',behavior:'smooth'});});
  function series(){return buildDailyReviewSeries(month,typeof S==='undefined'?[]:S.ins,getA().trips);}
  function comparisonChart(container,days,entries){
   const ns='http://www.w3.org/2000/svg',width=Math.max(300,days.length*27+55,(document.getElementById('monthlyBody')?.clientWidth||0)-60),step=(width-55)/days.length;
