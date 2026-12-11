@@ -3,6 +3,7 @@ import "server-only";
 export function patchTransferOutDocument(html:string){
  const replace=(from:string,to:string,count=1)=>{if(html.split(from).length!==count+1)throw new Error('Transfer accounting source changed');html=html.split(from).join(to);};
  replace("const EVT_NAMES=['배당','분할·병합','이벤트 입고','단주대금'];","const EVT_NAMES=['배당','분할·병합','이벤트 입고','단주대금','주식 출고'];");
+ replace("const EVT_COLORS=['#22a06b','#f5a623','#9b6ef3','#8b95a1'];","const EVT_COLORS=['#22a06b','#f5a623','#9b6ef3','#8b95a1','#8b95a1'];");
  const extra=".concat(st.events.filter(e=>e.t===4&&e.io===-1).map(e=>({k:'O',d:e.d,q:e.q})))";
  replace(".concat(sp.map(([d,r])=>({k:'S',d,r})));",".concat(sp.map(([d,r])=>({k:'S',d,r})))"+extra+";",2);
  replace(".concat(splits.map(([d,r])=>({k:'S',d,r})));",".concat(splits.map(([d,r])=>({k:'S',d,r})))"+extra+";");
