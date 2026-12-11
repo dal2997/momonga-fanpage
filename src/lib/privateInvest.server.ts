@@ -1,3 +1,4 @@
+import { patchTransferOutDocument } from "./privateInvestTransfers.server";
 import "server-only";
 import { privateJournalScript } from "./privateInvestJournal.server";
 import { privateMonthlyReviewScript } from "./privateInvestMonthly.server";
@@ -52,7 +53,7 @@ export async function privateInvestDocument() {
   const assets = new Map(names.map((name, index) => [name, values[index]]));
   let html = assets.get("/")!;
   const [snapshot, initialMarket] = await Promise.all([fetchPrivateSnapshot(), fetchPrivateMarket().catch(() => null)]);
-  if (snapshot) html = injectPrivateSnapshot(html, snapshot);
+  if (snapshot) { if(snapshot.EVT.some(row=>Array.isArray(row)&&row[2]===4))html=patchTransferOutDocument(html); html = injectPrivateSnapshot(html, snapshot); }
   // All financial data lives only in this authorized response, never in public/ or a client bundle.
   html = html.replace(/<link\b[^>]*rel=["'](?:manifest|icon)["'][^>]*>/gi, "");
   for (const name of ["phone.css", "market.css"]) {
